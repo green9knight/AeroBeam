@@ -1729,6 +1729,161 @@ def web_buckling(t_web: float, h_web: float, stiffener_spacing: float,
     }
 
 
+# NACA WR-L-323 Figure 3, the chart Bruhn reprints as Figure C10.20.
+# Collapsing shear stress of a long solid 24S-T web, ksi, thickness 0.020 in.
+# Read from the figure in the flat, high h/t region and held at or below the
+# curve. 24S-T is the old name for 2024-T3. The curves for other gauges sit
+# close together until about h/t = 140 and then spread; the offset below is
+# the spread read at h/t = 300 from the thickness labels on that figure.
+_SOLID_WEB_24ST_020_KSI = (
+    (100.0, 29.0),
+    (140.0, 27.5),
+    (180.0, 26.5),
+    (220.0, 25.6),
+    (260.0, 25.2),
+    (300.0, 25.0),
+)
+_SOLID_WEB_24ST_OFFSET_KSI = (
+    (0.015, 1.5),
+    (0.020, 0.0),
+    (0.025, -0.6),
+    (0.032, -1.2),
+    (0.040, -1.8),
+    (0.051, -2.3),
+    (0.064, -2.9),
+)
+
+
+def _interp_table(x: float, table: tuple) -> float:
+    if x <= table[0][0]:
+        return table[0][1]
+    if x >= table[-1][0]:
+        return table[-1][1]
+    for (x0, y0), (x1, y1) in zip(table, table[1:]):
+        if x0 <= x <= x1:
+            span = x1 - x0
+            return y0 + (y1 - y0) * (x - x0) / span
+    return table[-1][1]
+
+
+def solid_web_collapse_24st(ratio: float, thickness: float) -> float:
+    """Collapsing shear stress of a long solid 24S-T web, psi.
+
+    Bruhn Figure C10.20, from NACA WR-L-323 Figure 3. ``ratio`` is h/t for
+    the full web or c/t for the flat ligament between holes. The reading
+    covers h/t from 100 to 300. Below 100 the curves are still rising and
+    this returns the h/t = 100 value, which is conservative there.
+    """
+
+    base = _interp_table(float(ratio), _SOLID_WEB_24ST_020_KSI)
+    spread = min(1.0, max(0.0, (float(ratio) - 140.0) / 160.0))
+    offset = _interp_table(float(thickness), _SOLID_WEB_24ST_OFFSET_KSI)
+    return (base + spread * offset) * 1000.0
+
+
+def flanged_hole_web(h: float, t: float, hole_d: float, hole_pitch: float,
+                     flange_root_ratio: float = 0.9) -> dict:
+    """Allowable shear for a web with round 45° flanged lightening holes.
+
+    NACA WR-L-323 equations (4), (6) and (8), as reprinted by Bruhn,
+    Figure C10.20. The gross-section collapsing stress is
+
+        tau_coll = [tau_h * (1 - (D/h)^2) + tau_c * sqrt(D/h)] * (c'/b)
+
+    and the design allowable is k_all * tau_coll, with
+
+        k_all = 0.85 - 0.0006 * (h/t).
+
+    D is the clear hole diameter and b is the center spacing. c = b - D.
+    The NACA flanges had a clear diameter about 0.9 of the root diameter,
+    so the flat ligament is c' = c - 2B with B = (D/0.9 - D) / 2.
+    tau_h and tau_c are the solid-web collapsing stresses at h/t and c/t.
+
+    The tests cover about 0.15 < D/h < 0.75, 45 < h/t < 300, and
+    1.5 < b/D < 2.6 when D/h > 0.3. Above h/t = 150 and D/h = 0.5 the
+    report says to use the result with caution. 24S-T is 2024-T3.
+    """
+
+    h = float(h)
+    t = float(t)
+    hole_d = float(hole_d)
+    hole_pitch = float(hole_pitch)
+    root_ratio = float(flange_root_ratio)
+    notes = []
+    valid = True
+    if h <= 0 or t <= 0 or hole_d <= 0 or hole_pitch <= 0 or not 0.5 < root_ratio < 1.0:
+        valid = False
+        notes.append("Hole diameter, pitch, depth, and thickness must be positive.")
+    c = hole_pitch - hole_d
+    flange_b = 0.5 * (hole_d / root_ratio - hole_d) if valid else 0.0
+    c_flat = c - 2.0 * flange_b
+    if c_flat <= 0:
+        valid = False
+        notes.append("The 45° flanges meet between the holes. Increase the pitch.")
+    ratio_h = h / t if t else 0.0
+    ratio_c = c / t if t else 0.0
+    d_over_h = hole_d / h if h else 0.0
+    if valid and not 0.15 <= d_over_h <= 0.75:
+        notes.append("D/h is outside the 0.15 to 0.75 test range.")
+    if valid and not 45.0 <= ratio_h <= 300.0:
+        notes.append("h/t is outside the 45 to 300 test range.")
+    elif valid and ratio_h > 150.0 and d_over_h > 0.5:
+        notes.append("h/t > 150 and D/h > 0.5: NACA says to use this with caution.")
+    b_over_d = hole_pitch / hole_d if hole_d else 0.0
+    if valid and d_over_h > 0.3 and not 1.5 <= b_over_d <= 2.6:
+        notes.append("b/D is outside the 1.5 to 2.6 test range used for D/h > 0.3.")
+    if not valid:
+        return {
+            "valid": False,
+            "notes": notes,
+            "k_all": 0.0,
+            "tau_h": 0.0,
+            "tau_c": 0.0,
+            "tau_coll": 0.0,
+            "tau_allow": 0.0,
+            "q_allow": 0.0,
+            "V_allow": 0.0,
+            "c": c,
+            "c_flat": c_flat,
+            "flange_b": flange_b,
+            "d_over_h": d_over_h,
+            "h_over_t": ratio_h,
+            "b_over_d": b_over_d,
+        }
+
+    tau_h = solid_web_collapse_24st(ratio_h, t)
+    tau_c = solid_web_collapse_24st(ratio_c, t)
+    tau_coll = (
+        tau_h * (1.0 - d_over_h ** 2) + tau_c * math.sqrt(d_over_h)
+    ) * (c_flat / hole_pitch)
+    k_all = 0.85 - 0.0006 * ratio_h
+    if k_all <= 0.0:
+        valid = False
+        notes.append("k_all is not positive at this h/t.")
+        k_all = 0.0
+    tau_allow = k_all * tau_coll
+    q_allow = tau_allow * t
+    return {
+        "valid": valid,
+        "notes": notes,
+        "k_all": k_all,
+        "tau_h": tau_h,
+        "tau_c": tau_c,
+        "tau_coll": tau_coll,
+        "tau_allow": tau_allow,
+        "q_allow": q_allow,
+        "V_allow": q_allow * h,
+        "c": c,
+        "c_flat": c_flat,
+        "flange_b": flange_b,
+        "d_over_h": d_over_h,
+        "h_over_t": ratio_h,
+        "c_over_t": ratio_c,
+        "b_over_d": b_over_d,
+        "source": "Bruhn C10.20 / NACA WR-L-323 eqs. (4), (6), (8)",
+    }
+
+
 def web_bending_buckling(t_web: float, h_web: float, mat_name: str) -> dict:
     """
     Bending buckling of a web under moment.

@@ -16,6 +16,7 @@ from spar_sections import (    CrossSection, RoundTube, IBeam, DoubleIBeam, BoxS
     MATERIAL_DB, STRUT_MATERIALS,
     two_cell_bredt, allowable_bending, allowable_shear,
     web_buckling, web_bending_buckling, skin_compression_buckling, cap_column_buckling,
+    flanged_hole_web,
     skin_effective_width, two_cell_shear_center, rectangular_cell_shear_center,
     rib_tie_stiffness,
 )
@@ -1640,6 +1641,38 @@ class WingStressAnalyzer:
                 if wb["tau_cr"] > 0 and tau_web_max > 0:
                     r["t_min_web"] = t_eff_V * math.sqrt(tau_web_max / wb["tau_cr"])
 
+                # Round 45° flanged lightening holes. Bruhn C10.20. The plain
+                # plate tau_cr above is the unflanged web and is not the
+                # allowable once these holes are in the web.
+                hole_d = float(self.inp.get(f"{prefix}_hole_d", 0.0) or 0.0)
+                hole_pitch = float(self.inp.get(f"{prefix}_hole_pitch", 0.0) or 0.0)
+                if hole_d > 0.0 and hole_pitch > 0.0 and h_web > 0.0:
+                    worst = None
+                    for i_sta in range(self.N):
+                        v_sta = abs(float(V_spar[i_sta]))
+                        if v_sta < 1.0:
+                            continue
+                        h_sta = h_web * float(self.chord_x[i_sta]) / max(self.root_chord, 1e-9)
+                        t_sta, doubled = self._t_web_eff(prefix, float(self.x[i_sta]), t_web)
+                        hole = flanged_hole_web(h_sta, t_sta, hole_d, hole_pitch)
+                        allow = hole["V_allow"]
+                        ms_sta = allow / v_sta - 1.0 if allow > 0.0 else -1.0
+                        if worst is None or ms_sta < worst["MS"]:
+                            worst = {
+                                "MS": ms_sta,
+                                "V": v_sta,
+                                "x": float(self.x[i_sta]),
+                                "h": h_sta,
+                                "t": t_sta,
+                                "doubled": doubled,
+                                "hole": hole,
+                            }
+                    if worst is not None:
+                        worst["D"] = hole_d
+                        worst["pitch"] = hole_pitch
+                        r["flanged_hole"] = worst
+                        r["MS_web_flanged"] = worst["MS"]
+
             # 4. Skin compression buckling (any skin panel: aluminum or plywood)
             if getattr(self, "top_skin", None) is not None:
                 t_sk   = self.top_skin.thickness
@@ -2055,13 +2088,17 @@ class WingStressAnalyzer:
                 if not bk: continue
                 # Skin buckling is a NOTE for semi-monocoque (acceptable post-buckling)
                 # Only hard-fail structural checks here
+                flanged = "MS_web_flanged" in bk
                 checks = [
                     ("MS_web_shear",           "%s web shear stress" % lbl.upper()),
-                    ("MS_web_buckling",         "%s web shear buckling" % lbl.upper()),
-                    ("MS_web_combined",         "%s web combined buckl." % lbl.upper()),
                     ("MS_cap_column",            "%s cap column buckl." % lbl.upper()),
                     ("MS_tube_cripple",          "%s tube wall crippling" % lbl.upper()),
                 ]
+                if flanged:
+                    checks.insert(1, ("MS_web_flanged", "%s flanged-hole web" % lbl.upper()))
+                else:
+                    checks.insert(1, ("MS_web_buckling", "%s web shear buckling" % lbl.upper()))
+                    checks.insert(2, ("MS_web_combined", "%s web combined buckl." % lbl.upper()))
                 # Skin buckling: only report when aluminum_skin is active
                 if self.wing_struct != "aluminum_skin":
                     pass
@@ -2108,14 +2145,33 @@ class WingStressAnalyzer:
                 if "tau_cr" in bk:
                     fail = " ***" if bk["MS_web_buckling"] < 0 else ""
                     dbl  = " DOUBLED" if bk.get("is_doubled_V") else ""
-                    L += ["  Web shear buckling tau_cr=%6.0f (k=%.1f s=%.0fin)  MS:%s%s%s" %
+                    plate_note = "  (unflanged plate; flanged holes use Bruhn below)" if "flanged_hole" in bk else ""
+                    L += ["  Web shear buckling tau_cr=%6.0f (k=%.1f s=%.0fin)  MS:%s%s%s%s" %
                           (bk["tau_cr"], bk["k_s"], bk["stiffener_spacing"],
-                           mf(bk["MS_web_buckling"]), fail, dbl)]
-                    if bk["MS_web_buckling"] < 0 and "t_min_web" in bk:
+                           mf(bk["MS_web_buckling"]), fail, dbl, plate_note)]
+                    if bk["MS_web_buckling"] < 0 and "t_min_web" in bk and "flanged_hole" not in bk:
                         L += ["  >>> t_web min = %.4fin (or add doubler)" % bk["t_min_web"]]
+                hole = bk.get("flanged_hole")
+                if hole:
+                    hres = hole["hole"]
+                    fail = " ***" if hole["MS"] < 0 else ""
+                    dbl = " DOUBLED" if hole["doubled"] else ""
+                    L += ["  Bruhn C10.20 flanged holes  D=%.2fin  pitch=%.2fin  at x=%.0fin%s" %
+                          (hole["D"], hole["pitch"], hole["x"], dbl)]
+                    L += ["  tau_h=%5.0f  tau_c=%5.0f  tau_coll=%5.0f  k_all=%.3f  tau_allow=%5.0f" %
+                          (hres["tau_h"], hres["tau_c"], hres["tau_coll"], hres["k_all"], hres["tau_allow"])]
+                    L += ["  V=%6.0f lb  V_allow=%6.0f lb  MS:%s%s" %
+                          (hole["V"], hres["V_allow"], mf(hole["MS"]), fail)]
+                    L += ["  c'=%.2fin flat between 45° flanges  D/h=%.2f  h/t=%.0f  b/D=%.2f" %
+                          (hres["c_flat"], hres["d_over_h"], hres["h_over_t"], hres["b_over_d"])]
+                    for note in hres.get("notes", []):
+                        L += ["  .. %s" % note]
                 if "MS_web_combined" in bk:
                     fail = " ***" if bk["MS_web_combined"] < 0 else ""
-                    L += ["  Web comb    MS:%s%s" % (mf(bk["MS_web_combined"]), fail)]
+                    hole_note = ""
+                    if "flanged_hole" in bk:
+                        hole_note = "  (web bending wrinkle; shear allowable is the Bruhn line)"
+                    L += ["  Web comb    MS:%s%s%s" % (mf(bk["MS_web_combined"]), fail, hole_note)]
                 if "sigma_cr_skin" in bk:
                     # Skin buckling: NOTE for semi-monocoque, not a hard failure
                     note = " (note: post-buckled OK for semi-mono)" if bk["MS_skin_buckling"] < 0 else ""
