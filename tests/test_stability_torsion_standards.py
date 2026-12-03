@@ -7,11 +7,13 @@ from spar_sections import (
     MATERIAL_DB,
     STRUT_MATERIALS,
     cap_column_buckling,
+    flanged_hole_web,
     half_thickness_over_chord,
     orthotropic_long_plate_compression,
     single_cell_shear_center,
     skin_compression_buckling,
     skin_effective_width,
+    solid_web_collapse_24st,
     two_cell_shear_center,
     web_buckling,
     web_bending_buckling,
@@ -48,6 +50,54 @@ class StabilityTorsionStandardsTest(unittest.TestCase):
 
         self.assertAlmostEqual(analyzer.strut_summary["length"], length)
         self.assertAlmostEqual(analyzer.strut_summary["P_euler"], expected)
+
+    def test_bruhn_flanged_hole_matches_naca_l323(self):
+        h, t, hole_d, pitch = 6.0, 0.020, 3.50, 7.00
+        result = flanged_hole_web(h, t, hole_d, pitch)
+        k_all = 0.85 - 0.0006 * (h / t)
+        c = pitch - hole_d
+        flange_b = 0.5 * (hole_d / 0.9 - hole_d)
+        c_flat = c - 2.0 * flange_b
+        tau_h = solid_web_collapse_24st(h / t, t)
+        tau_c = solid_web_collapse_24st(c / t, t)
+        tau_coll = (tau_h * (1.0 - (hole_d / h) ** 2) + tau_c * math.sqrt(hole_d / h)) * (c_flat / pitch)
+
+        self.assertTrue(result["valid"])
+        self.assertAlmostEqual(result["k_all"], k_all)
+        self.assertAlmostEqual(result["c_flat"], c_flat)
+        self.assertAlmostEqual(result["tau_coll"], tau_coll)
+        self.assertAlmostEqual(result["tau_allow"], k_all * tau_coll)
+        self.assertAlmostEqual(result["V_allow"], k_all * tau_coll * t * h)
+        self.assertIn("h/t > 150", " ".join(result["notes"]))
+
+    def test_analyzer_reports_bruhn_flanged_hole_margin(self):
+        inputs = dict(DEFAULT_INPUTS)
+        inputs.update({
+            "front_spar_type": "Aluminum I-Beam",
+            "front_spar_h_web": 6.0,
+            "front_spar_t_web": 0.020,
+            "front_spar_b_top": 0.75,
+            "front_spar_t_top": 0.125,
+            "front_spar_b_bot": 0.75,
+            "front_spar_t_bot": 0.125,
+            "front_spar_cap_mat": "2024-T3",
+            "front_spar_web_mat": "2024-T3",
+            "front_spar_hole_d": 3.0,
+            "front_spar_hole_pitch": 7.0,
+            "num_spars": 1,
+            "make_plots": False,
+        })
+        analyzer = WingStressAnalyzer(inputs)
+        analyzer.analyze()
+        front = analyzer.buckling["front"]
+        self.assertIn("MS_web_flanged", front)
+        self.assertEqual(front["flanged_hole"]["D"], 3.0)
+        self.assertIn("Bruhn C10.20", analyzer.summary_text())
+
+    def test_bruhn_flanged_hole_rejects_overlapping_flanges(self):
+        result = flanged_hole_web(6.0, 0.020, 3.5, 3.6)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["V_allow"], 0.0)
 
     def test_skin_buckling_matches_plate_formula(self):
         result = skin_compression_buckling(t_skin=0.025, b_panel=12.0, mat_name="6061-T6", k=4.0)
