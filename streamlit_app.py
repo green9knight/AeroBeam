@@ -10,8 +10,12 @@ import io
 import matplotlib.pyplot as plt
 import tempfile
 import os
+import logging
 from input_validation import ValidationError, validate_inputs
 from styles import apply_modern_theme
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("aerobeam")
 
 _ico = None
 _favicon = "✈️"
@@ -173,14 +177,27 @@ with st.sidebar:
                 analyzer.validation_warnings = _warnings
                 analyzer.analyze()
                 st.session_state.result = analyzer
+                logger.info(
+                    "AEROBEAM_ANALYSIS_RUN "
+                    "config=%s wing_structure=%s front_spar=%s rear_spar=%s "
+                    "points=%s warnings=%s",
+                    _inp.get("config"),
+                    _inp.get("wing_structure_type"),
+                    _inp.get("front_spar_type"),
+                    _inp.get("rear_spar_type"),
+                    _inp.get("num_points"),
+                    len(_warnings),
+                )
                 if analyzer.validation_warnings:
                     st.warning(
                         "\n".join(item.message for item in analyzer.validation_warnings)
                     )
                 st.success("Analysis complete")
             except ValidationError as e:
+                logger.warning("AEROBEAM_ANALYSIS_ERROR validation=%s", str(e))
                 st.error(str(e))
             except Exception as e:
+                logger.exception("AEROBEAM_ANALYSIS_ERROR unexpected")
                 st.error(f"Analysis error: {e}")
                 st.code(_tb.format_exc())
 
