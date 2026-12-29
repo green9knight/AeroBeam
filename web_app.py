@@ -303,6 +303,9 @@ class AeroBeamHandler(BaseHTTPRequestHandler):
             # Route dispatch table
             routes = {
                 "/healthz": self._handle_healthz,
+                "/health": self._handle_healthz,
+                "/api/healthz": self._handle_healthz,
+                "/_stcore/health": self._handle_healthz,
                 "/api/defaults": self._handle_defaults,
                 "/": self._handle_index,
                 "/index.html": self._handle_index,
