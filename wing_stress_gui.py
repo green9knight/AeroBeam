@@ -966,6 +966,14 @@ class WingStressGUI:
                      5.0 if is_alum else 4.5,row=r); r+=1
             self._le(f,"Shear web thickness (in):",f"{prefix}_t_web",
                      0.050 if is_alum else 0.125,row=r); r+=1
+            self._le(f,"45° flanged hole diameter D (in, 0 = none):",f"{prefix}_hole_d",
+                     0.0,row=r); r+=1
+            self._le(f,"45° flanged hole pitch (in):",f"{prefix}_hole_pitch",
+                     0.0,row=r); r+=1
+            self._le(f,"First hole center BL (in, 0 = auto mid-rib):",f"{prefix}_hole_start_bl",
+                     0.0,row=r); r+=1
+            self._le(f,"Min center distance from rib BL (in, 0 = D/2):",f"{prefix}_hole_rib_clearance",
+                     0.0,row=r); r+=1
 
             # Double I-Beam web spacing
             if is_dbl:
@@ -995,6 +1003,10 @@ class WingStressGUI:
             self._le(f,"Root cap thickness (in):",f"{prefix}_t_cap",0.75,row=r); r+=1
             self._le(f,"Tip cap thickness (in):",f"{prefix}_t_cap_tip",0.75,row=r); r+=1
             self._le(f,"Web thickness (in):",f"{prefix}_t_web",0.125,row=r); r+=1
+            self._le(f,"45° flanged hole diameter D (in, 0 = none):",f"{prefix}_hole_d",0.0,row=r); r+=1
+            self._le(f,"45° flanged hole pitch (in):",f"{prefix}_hole_pitch",0.0,row=r); r+=1
+            self._le(f,"First hole center BL (in, 0 = auto mid-rib):",f"{prefix}_hole_start_bl",0.0,row=r); r+=1
+            self._le(f,"Min center distance from rib BL (in, 0 = D/2):",f"{prefix}_hole_rib_clearance",0.0,row=r); r+=1
             ttk.Label(f, text="  Cap width and thickness taper from the taper-start station to the tip.",
                       foreground=C_TEXT_DIM, font=("Segoe UI", 8)).grid(
                       row=r, column=0, columnspan=4, sticky="w", padx=20, pady=(0, 4)); r+=1

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AeroBeam Web</title>
+    <title>AeroBeam Web v1.2.4</title>
     <link rel="icon" href="/AeroBeam.ico" sizes="any" />
     <link rel="shortcut icon" href="/AeroBeam.ico" />
     <link rel="stylesheet" href="/styles.css" />
@@ -11,7 +11,7 @@
   <body>
     <header class="app-header">
       <div>
-        <div class="brand"><img src="/AeroBeam.ico" alt="" /> AeroBeam <span>Web</span></div>
+        <div class="brand"><img src="/AeroBeam.ico" alt="" /> AeroBeam <span>Web v1.2.4</span></div>
         <div class="subtitle">Wing stress, torsion, buckling, and spar sizing checks</div>
       </div>
       <div id="status" class="status">Loading defaults...</div>
@@ -28,7 +28,7 @@
           <strong>NO WARRANTY:</strong> This software is provided "as is" without warranty of any kind.
           Users assume all risk and liability for the use of results.
         </div>
-        <details class="method-status-details" open>
+        <details class="method-status-details">
           <summary><strong>⚙️ Method Status & Confidence Levels</strong></summary>
           <div id="methodStatusList" class="method-status-list"></div>
           <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
@@ -65,6 +65,8 @@
         <div class="actions">
           <button id="runBtn" class="primary">Run Analysis</button>
           <button id="resetBtn">Reset</button>
+          <button id="suggestFrontHolesBtn" type="button">Suggest Front Holes</button>
+          <button id="suggestRearHolesBtn" type="button">Suggest Rear Holes</button>
           <button id="downloadBtn">Download Inputs</button>
           <label class="file-button">
             Upload Inputs

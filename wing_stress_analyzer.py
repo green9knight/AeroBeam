@@ -16,6 +16,7 @@ from spar_sections import (    CrossSection, RoundTube, IBeam, DoubleIBeam, BoxS
     MATERIAL_DB, STRUT_MATERIALS,
     two_cell_bredt, allowable_bending, allowable_shear,
     web_buckling, web_bending_buckling, skin_compression_buckling, cap_column_buckling,
+    flanged_hole_web,
     skin_effective_width, two_cell_shear_center, rectangular_cell_shear_center,
     rib_tie_stiffness,
 )
@@ -1640,6 +1641,59 @@ class WingStressAnalyzer:
                 if wb["tau_cr"] > 0 and tau_web_max > 0:
                     r["t_min_web"] = t_eff_V * math.sqrt(tau_web_max / wb["tau_cr"])
 
+                # Round 45° flanged lightening holes. Bruhn C10.20. The plain
+                # plate tau_cr above is the unflanged web and is not the
+                # allowable once these holes are in the web.
+                hole_d = float(self.inp.get(f"{prefix}_hole_d", 0.0) or 0.0)
+                hole_pitch = float(self.inp.get(f"{prefix}_hole_pitch", 0.0) or 0.0)
+                if hole_d > 0.0 and hole_pitch > 0.0 and h_web > 0.0:
+                    hole_start = float(self.inp.get(f"{prefix}_hole_start_bl", 0.0) or 0.0)
+                    if hole_start <= 0.0:
+                        hole_start = self.rib_spacing / 2.0
+                    rib_clearance = float(self.inp.get(f"{prefix}_hole_rib_clearance", 0.0) or 0.0)
+                    if rib_clearance <= 0.0:
+                        rib_clearance = hole_d / 2.0
+                    hole_centers = []
+                    x_hole = hole_start
+                    while x_hole <= self.b_half + 1e-9:
+                        hole_centers.append(x_hole)
+                        x_hole += hole_pitch
+                    rib_stations = np.arange(0.0, self.b_half + self.rib_spacing, self.rib_spacing)
+                    rib_conflicts = []
+                    for center in hole_centers:
+                        nearest = float(rib_stations[int(np.argmin(np.abs(rib_stations - center)))])
+                        distance = abs(center - nearest)
+                        if distance < rib_clearance:
+                            rib_conflicts.append({"hole_bl": center, "rib_bl": nearest, "clearance": distance})
+                    worst = None
+                    for i_sta in range(self.N):
+                        v_sta = abs(float(V_spar[i_sta]))
+                        if v_sta < 1.0:
+                            continue
+                        h_sta = h_web * float(self.chord_x[i_sta]) / max(self.root_chord, 1e-9)
+                        t_sta, doubled = self._t_web_eff(prefix, float(self.x[i_sta]), t_web)
+                        hole = flanged_hole_web(h_sta, t_sta, hole_d, hole_pitch)
+                        allow = hole["V_allow"]
+                        ms_sta = allow / v_sta - 1.0 if allow > 0.0 else -1.0
+                        if worst is None or ms_sta < worst["MS"]:
+                            worst = {
+                                "MS": ms_sta,
+                                "V": v_sta,
+                                "x": float(self.x[i_sta]),
+                                "h": h_sta,
+                                "t": t_sta,
+                                "doubled": doubled,
+                                "hole": hole,
+                            }
+                    if worst is not None:
+                        worst["D"] = hole_d
+                        worst["pitch"] = hole_pitch
+                        worst["start_bl"] = hole_start
+                        worst["rib_clearance_required"] = rib_clearance
+                        worst["rib_conflicts"] = rib_conflicts
+                        r["flanged_hole"] = worst
+                        r["MS_web_flanged"] = worst["MS"]
+
             # 4. Skin compression buckling (any skin panel: aluminum or plywood)
             if getattr(self, "top_skin", None) is not None:
                 t_sk   = self.top_skin.thickness
@@ -2055,13 +2109,17 @@ class WingStressAnalyzer:
                 if not bk: continue
                 # Skin buckling is a NOTE for semi-monocoque (acceptable post-buckling)
                 # Only hard-fail structural checks here
+                flanged = "MS_web_flanged" in bk
                 checks = [
                     ("MS_web_shear",           "%s web shear stress" % lbl.upper()),
-                    ("MS_web_buckling",         "%s web shear buckling" % lbl.upper()),
-                    ("MS_web_combined",         "%s web combined buckl." % lbl.upper()),
                     ("MS_cap_column",            "%s cap column buckl." % lbl.upper()),
                     ("MS_tube_cripple",          "%s tube wall crippling" % lbl.upper()),
                 ]
+                if flanged:
+                    checks.insert(1, ("MS_web_flanged", "%s flanged-hole web" % lbl.upper()))
+                else:
+                    checks.insert(1, ("MS_web_buckling", "%s web shear buckling" % lbl.upper()))
+                    checks.insert(2, ("MS_web_combined", "%s web combined buckl." % lbl.upper()))
                 # Skin buckling: only report when aluminum_skin is active
                 if self.wing_struct != "aluminum_skin":
                     pass
@@ -2108,14 +2166,41 @@ class WingStressAnalyzer:
                 if "tau_cr" in bk:
                     fail = " ***" if bk["MS_web_buckling"] < 0 else ""
                     dbl  = " DOUBLED" if bk.get("is_doubled_V") else ""
-                    L += ["  Web shear buckling tau_cr=%6.0f (k=%.1f s=%.0fin)  MS:%s%s%s" %
+                    plate_note = "  (unflanged plate; flanged holes use Bruhn below)" if "flanged_hole" in bk else ""
+                    L += ["  Web shear buckling tau_cr=%6.0f (k=%.1f s=%.0fin)  MS:%s%s%s%s" %
                           (bk["tau_cr"], bk["k_s"], bk["stiffener_spacing"],
-                           mf(bk["MS_web_buckling"]), fail, dbl)]
-                    if bk["MS_web_buckling"] < 0 and "t_min_web" in bk:
+                           mf(bk["MS_web_buckling"]), fail, dbl, plate_note)]
+                    if bk["MS_web_buckling"] < 0 and "t_min_web" in bk and "flanged_hole" not in bk:
                         L += ["  >>> t_web min = %.4fin (or add doubler)" % bk["t_min_web"]]
+                hole = bk.get("flanged_hole")
+                if hole:
+                    hres = hole["hole"]
+                    fail = " ***" if hole["MS"] < 0 else ""
+                    dbl = " DOUBLED" if hole["doubled"] else ""
+                    L += ["  Bruhn C10.20 flanged holes  D=%.2fin  pitch=%.2fin  at x=%.0fin%s" %
+                          (hole["D"], hole["pitch"], hole["x"], dbl)]
+                    L += ["  tau_h=%5.0f  tau_c=%5.0f  tau_coll=%5.0f  k_all=%.3f  tau_allow=%5.0f" %
+                          (hres["tau_h"], hres["tau_c"], hres["tau_coll"], hres["k_all"], hres["tau_allow"])]
+                    L += ["  V=%6.0f lb  V_allow=%6.0f lb  MS:%s%s" %
+                          (hole["V"], hres["V_allow"], mf(hole["MS"]), fail)]
+                    L += ["  c'=%.2fin flat between 45° flanges  D/h=%.2f  h/t=%.0f  b/D=%.2f" %
+                          (hres["c_flat"], hres["d_over_h"], hres["h_over_t"], hres["b_over_d"])]
+                    if hole.get("rib_conflicts"):
+                        shown = ", ".join(
+                            "hole %.1f/rib %.1f" % (item["hole_bl"], item["rib_bl"])
+                            for item in hole["rib_conflicts"][:4]
+                        )
+                        more = " ..." if len(hole["rib_conflicts"]) > 4 else ""
+                        L += ["  ⚠ Hole centers too close to rib stations (min %.2fin): %s%s" %
+                              (hole["rib_clearance_required"], shown, more)]
+                    for note in hres.get("notes", []):
+                        L += ["  .. %s" % note]
                 if "MS_web_combined" in bk:
                     fail = " ***" if bk["MS_web_combined"] < 0 else ""
-                    L += ["  Web comb    MS:%s%s" % (mf(bk["MS_web_combined"]), fail)]
+                    hole_note = ""
+                    if "flanged_hole" in bk:
+                        hole_note = "  (web bending wrinkle; shear allowable is the Bruhn line)"
+                    L += ["  Web comb    MS:%s%s%s" % (mf(bk["MS_web_combined"]), fail, hole_note)]
                 if "sigma_cr_skin" in bk:
                     # Skin buckling: NOTE for semi-monocoque, not a hard failure
                     note = " (note: post-buckled OK for semi-mono)" if bk["MS_skin_buckling"] < 0 else ""
@@ -2380,14 +2465,7 @@ class WingStressAnalyzer:
                 a.grid(True, alpha=0.4, linewidth=0.5)
             plt.tight_layout(); pdf.savefig(fig); plt.close(fig)
 
-            # ── Page 4: Results summary (line-by-line coloured) ──────────────
-            fig = plt.figure(figsize=(11, 8.5))
-            fig.suptitle("AeroBeam v1.2.4  —  Results Summary", fontsize=12,
-                         y=0.98, color=PDF_GOLD, fontfamily="monospace",
-                         fontweight="bold")
-            ax = fig.add_subplot(111); ax.axis("off")
-
-            # Print-friendly colour rules (dark colours on white background)
+            # ── Pages 4+: Results summary (line-by-line coloured, paginated) ──
             def line_colour(line):
                 if "*** BUCKLING: FAIL" in line or "*** FAIL" in line:
                     return PDF_RED
@@ -2405,29 +2483,44 @@ class WingStressAnalyzer:
                     return PDF_GOLD
                 if line.startswith("  [") and line.strip().endswith("]"):
                     return PDF_BLUE
-                return "#111111"   # default: near-black on white
+                return "#111111"
 
             lines = self.summary_text().splitlines()
-            mid = len(lines) // 2 + 3
-            col1, col2 = lines[:mid], lines[mid:]
-            fs = 6.6; line_h = 0.0148; y_start = 0.95
+            fs = 6.4
+            line_h = 0.016
+            y_start = 0.94
+            lines_per_col = int((y_start - 0.05) / line_h)
+            lines_per_page = lines_per_col * 2
+            total_pages = max(1, math.ceil(len(lines) / lines_per_page))
 
-            for col_lines, x_pos in [(col1, 0.01), (col2, 0.50)]:
-                y = y_start
-                for line in col_lines:
-                    colour = line_colour(line)
-                    weight = "bold" if ("FAIL" in line or "PASS" in line or
-                                        line.startswith("══") or
-                                        ">>>" in line) else "normal"
-                    # Truncate line to fit column (monospace: ~72 chars per column)
-                    line_out = line[:72] if len(line) > 72 else line
-                    ax.text(x_pos, y, line_out, transform=ax.transAxes,
-                            fontsize=fs, va="top", color=colour,
-                            fontfamily="monospace", fontweight=weight,
-                            clip_on=True)
-                    y -= line_h
+            for page_idx in range(total_pages):
+                fig = plt.figure(figsize=(11, 8.5))
+                title = "AeroBeam v1.2.4  —  Results Summary"
+                if total_pages > 1:
+                    title += "  (%d/%d)" % (page_idx + 1, total_pages)
+                fig.suptitle(title, fontsize=12, y=0.98, color=PDF_GOLD,
+                             fontfamily="monospace", fontweight="bold")
+                ax = fig.add_subplot(111); ax.axis("off")
 
-            pdf.savefig(fig); plt.close(fig)
+                page_lines = lines[page_idx * lines_per_page:(page_idx + 1) * lines_per_page]
+                col1 = page_lines[:lines_per_col]
+                col2 = page_lines[lines_per_col:lines_per_page]
+
+                for col_lines, x_pos in [(col1, 0.01), (col2, 0.50)]:
+                    y = y_start
+                    for line in col_lines:
+                        colour = line_colour(line)
+                        weight = "bold" if ("FAIL" in line or "PASS" in line or
+                                            line.startswith("══") or
+                                            ">>>" in line) else "normal"
+                        line_out = line[:76] if len(line) > 76 else line
+                        ax.text(x_pos, y, line_out, transform=ax.transAxes,
+                                fontsize=fs, va="top", color=colour,
+                                fontfamily="monospace", fontweight=weight,
+                                clip_on=True)
+                        y -= line_h
+
+                pdf.savefig(fig); plt.close(fig)
 
         plt.rcParams.update(PLOT_STYLE)   # restore screen style after PDF export
 
