@@ -2465,14 +2465,7 @@ class WingStressAnalyzer:
                 a.grid(True, alpha=0.4, linewidth=0.5)
             plt.tight_layout(); pdf.savefig(fig); plt.close(fig)
 
-            # ── Page 4: Results summary (line-by-line coloured) ──────────────
-            fig = plt.figure(figsize=(11, 8.5))
-            fig.suptitle("AeroBeam v1.2.4  —  Results Summary", fontsize=12,
-                         y=0.98, color=PDF_GOLD, fontfamily="monospace",
-                         fontweight="bold")
-            ax = fig.add_subplot(111); ax.axis("off")
-
-            # Print-friendly colour rules (dark colours on white background)
+            # ── Pages 4+: Results summary (line-by-line coloured, paginated) ──
             def line_colour(line):
                 if "*** BUCKLING: FAIL" in line or "*** FAIL" in line:
                     return PDF_RED
@@ -2490,29 +2483,44 @@ class WingStressAnalyzer:
                     return PDF_GOLD
                 if line.startswith("  [") and line.strip().endswith("]"):
                     return PDF_BLUE
-                return "#111111"   # default: near-black on white
+                return "#111111"
 
             lines = self.summary_text().splitlines()
-            mid = len(lines) // 2 + 3
-            col1, col2 = lines[:mid], lines[mid:]
-            fs = 6.6; line_h = 0.0148; y_start = 0.95
+            fs = 6.4
+            line_h = 0.016
+            y_start = 0.94
+            lines_per_col = int((y_start - 0.05) / line_h)
+            lines_per_page = lines_per_col * 2
+            total_pages = max(1, math.ceil(len(lines) / lines_per_page))
 
-            for col_lines, x_pos in [(col1, 0.01), (col2, 0.50)]:
-                y = y_start
-                for line in col_lines:
-                    colour = line_colour(line)
-                    weight = "bold" if ("FAIL" in line or "PASS" in line or
-                                        line.startswith("══") or
-                                        ">>>" in line) else "normal"
-                    # Truncate line to fit column (monospace: ~72 chars per column)
-                    line_out = line[:72] if len(line) > 72 else line
-                    ax.text(x_pos, y, line_out, transform=ax.transAxes,
-                            fontsize=fs, va="top", color=colour,
-                            fontfamily="monospace", fontweight=weight,
-                            clip_on=True)
-                    y -= line_h
+            for page_idx in range(total_pages):
+                fig = plt.figure(figsize=(11, 8.5))
+                title = "AeroBeam v1.2.4  —  Results Summary"
+                if total_pages > 1:
+                    title += "  (%d/%d)" % (page_idx + 1, total_pages)
+                fig.suptitle(title, fontsize=12, y=0.98, color=PDF_GOLD,
+                             fontfamily="monospace", fontweight="bold")
+                ax = fig.add_subplot(111); ax.axis("off")
 
-            pdf.savefig(fig); plt.close(fig)
+                page_lines = lines[page_idx * lines_per_page:(page_idx + 1) * lines_per_page]
+                col1 = page_lines[:lines_per_col]
+                col2 = page_lines[lines_per_col:lines_per_page]
+
+                for col_lines, x_pos in [(col1, 0.01), (col2, 0.50)]:
+                    y = y_start
+                    for line in col_lines:
+                        colour = line_colour(line)
+                        weight = "bold" if ("FAIL" in line or "PASS" in line or
+                                            line.startswith("══") or
+                                            ">>>" in line) else "normal"
+                        line_out = line[:76] if len(line) > 76 else line
+                        ax.text(x_pos, y, line_out, transform=ax.transAxes,
+                                fontsize=fs, va="top", color=colour,
+                                fontfamily="monospace", fontweight=weight,
+                                clip_on=True)
+                        y -= line_h
+
+                pdf.savefig(fig); plt.close(fig)
 
         plt.rcParams.update(PLOT_STYLE)   # restore screen style after PDF export
 
