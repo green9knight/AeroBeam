@@ -784,6 +784,52 @@ function applyAirfoilSelection() {
   }
 }
 
+function roundedQuarter(value) {
+  return Math.round(value * 4) / 4;
+}
+
+function webHeightForSpar(prefix) {
+  const sparType = state.inputs[`${prefix}_type`];
+  if (sparType === "Box Spar") {
+    const hOuter = numericInput(`${prefix}_h_outer`, 0);
+    const tCap = numericInput(`${prefix}_t_cap`, 0);
+    return Math.max(hOuter - 2 * tCap, 0);
+  }
+  return numericInput(`${prefix}_h_web`, 0);
+}
+
+function suggestFlangedHoles(prefix) {
+  syncInputsFromForm();
+  const sparType = state.inputs[`${prefix}_type`];
+  const relevant = relevantSparKeys(prefix, sparType);
+  if (!relevant.has(`${prefix}_hole_d`)) {
+    setStatus("Select a web-based spar type before suggesting holes.", "error");
+    return;
+  }
+  const hWeb = webHeightForSpar(prefix);
+  const rib = numericInput("rib_spacing", 12);
+  if (hWeb <= 0 || rib <= 0) {
+    setStatus("Enter web height and rib spacing before suggesting holes.", "error");
+    return;
+  }
+
+  // Conservative starting point: diameter around 55% of clear web height,
+  // rounded to the nearest quarter inch, with pitch at rib spacing and centers
+  // placed mid-bay so they avoid rib fastener lines.
+  const diameter = Math.max(0.5, roundedQuarter(Math.min(0.55 * hWeb, 0.70 * rib)));
+  const pitch = rib;
+  const start = rib / 2.0;
+  const clearance = diameter / 2.0;
+
+  setFieldValue(`${prefix}_hole_d`, Number(diameter.toFixed(3)));
+  setFieldValue(`${prefix}_hole_pitch`, Number(pitch.toFixed(3)));
+  setFieldValue(`${prefix}_hole_start_bl`, Number(start.toFixed(3)));
+  setFieldValue(`${prefix}_hole_rib_clearance`, Number(clearance.toFixed(3)));
+  document.getElementById("jsonEditor").value = JSON.stringify(state.inputs, null, 2);
+  const label = prefix === "front_spar" ? "front" : "rear";
+  setStatus(`Suggested ${label} flanged holes: D=${diameter.toFixed(2)} in, pitch=${pitch.toFixed(2)} in, start=${start.toFixed(2)} in`, "ok");
+}
+
 function handleFieldChange(key) {
   syncInputsFromForm();
   if (key.endsWith("_tube_select")) applyTubeSelect(key);
@@ -1427,6 +1473,8 @@ async function init() {
   }
   document.getElementById("runBtn").addEventListener("click", runAnalysis);
   document.getElementById("reportBtn").addEventListener("click", downloadReport);
+  document.getElementById("suggestFrontHolesBtn").addEventListener("click", () => suggestFlangedHoles("front_spar"));
+  document.getElementById("suggestRearHolesBtn").addEventListener("click", () => suggestFlangedHoles("rear_spar"));
   document.getElementById("uploadInput").addEventListener("change", uploadInputs);
   document.getElementById("resetBtn").addEventListener("click", () => {
     state.inputs = JSON.parse(JSON.stringify(state.defaults));

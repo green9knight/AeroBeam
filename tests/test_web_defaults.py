@@ -25,6 +25,13 @@ class WebDefaultsTest(unittest.TestCase):
         self.assertNotIn("max-height: calc(100vh - 6.5rem)", css)
         self.assertIn("overflow: visible", css)
 
+    def test_flanged_hole_suggestion_buttons_exist(self):
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        js = Path("web/app.js").read_text(encoding="utf-8")
+        self.assertIn("suggestFrontHolesBtn", html)
+        self.assertIn("suggestRearHolesBtn", html)
+        self.assertIn("suggestFlangedHoles", js)
+
 
 if __name__ == "__main__":
     unittest.main()
