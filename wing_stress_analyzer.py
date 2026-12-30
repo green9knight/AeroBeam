@@ -1647,6 +1647,24 @@ class WingStressAnalyzer:
                 hole_d = float(self.inp.get(f"{prefix}_hole_d", 0.0) or 0.0)
                 hole_pitch = float(self.inp.get(f"{prefix}_hole_pitch", 0.0) or 0.0)
                 if hole_d > 0.0 and hole_pitch > 0.0 and h_web > 0.0:
+                    hole_start = float(self.inp.get(f"{prefix}_hole_start_bl", 0.0) or 0.0)
+                    if hole_start <= 0.0:
+                        hole_start = self.rib_spacing / 2.0
+                    rib_clearance = float(self.inp.get(f"{prefix}_hole_rib_clearance", 0.0) or 0.0)
+                    if rib_clearance <= 0.0:
+                        rib_clearance = hole_d / 2.0
+                    hole_centers = []
+                    x_hole = hole_start
+                    while x_hole <= self.b_half + 1e-9:
+                        hole_centers.append(x_hole)
+                        x_hole += hole_pitch
+                    rib_stations = np.arange(0.0, self.b_half + self.rib_spacing, self.rib_spacing)
+                    rib_conflicts = []
+                    for center in hole_centers:
+                        nearest = float(rib_stations[int(np.argmin(np.abs(rib_stations - center)))])
+                        distance = abs(center - nearest)
+                        if distance < rib_clearance:
+                            rib_conflicts.append({"hole_bl": center, "rib_bl": nearest, "clearance": distance})
                     worst = None
                     for i_sta in range(self.N):
                         v_sta = abs(float(V_spar[i_sta]))
@@ -1670,6 +1688,9 @@ class WingStressAnalyzer:
                     if worst is not None:
                         worst["D"] = hole_d
                         worst["pitch"] = hole_pitch
+                        worst["start_bl"] = hole_start
+                        worst["rib_clearance_required"] = rib_clearance
+                        worst["rib_conflicts"] = rib_conflicts
                         r["flanged_hole"] = worst
                         r["MS_web_flanged"] = worst["MS"]
 
@@ -2164,6 +2185,14 @@ class WingStressAnalyzer:
                           (hole["V"], hres["V_allow"], mf(hole["MS"]), fail)]
                     L += ["  c'=%.2fin flat between 45° flanges  D/h=%.2f  h/t=%.0f  b/D=%.2f" %
                           (hres["c_flat"], hres["d_over_h"], hres["h_over_t"], hres["b_over_d"])]
+                    if hole.get("rib_conflicts"):
+                        shown = ", ".join(
+                            "hole %.1f/rib %.1f" % (item["hole_bl"], item["rib_bl"])
+                            for item in hole["rib_conflicts"][:4]
+                        )
+                        more = " ..." if len(hole["rib_conflicts"]) > 4 else ""
+                        L += ["  ⚠ Hole centers too close to rib stations (min %.2fin): %s%s" %
+                              (hole["rib_clearance_required"], shown, more)]
                     for note in hres.get("notes", []):
                         L += ["  .. %s" % note]
                 if "MS_web_combined" in bk:

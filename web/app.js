@@ -226,6 +226,8 @@ function sparFields(prefix) {
     [`${prefix}_t_web`, "Shear web thickness (in)", "number", "0.001"],
     [`${prefix}_hole_d`, "45° flanged hole diameter D (in, 0=none)", "number", "0.001"],
     [`${prefix}_hole_pitch`, "45° flanged hole pitch (in)", "number", "0.001"],
+    [`${prefix}_hole_start_bl`, "First flanged hole center BL (0=auto mid-rib)", "number", "0.1"],
+    [`${prefix}_hole_rib_clearance`, "Min hole-center distance from rib BL (0=D/2)", "number", "0.1"],
     [`${prefix}_web_spacing`, "Double web spacing (in)", "number", "0.001"],
     [`${prefix}_b_outer`, "Root box outer width (in)", "number", "0.001"],
     [`${prefix}_b_outer_tip`, "Tip box outer width (in)", "number", "0.001"],
@@ -258,39 +260,39 @@ function relevantSparKeys(prefix, sparType) {
       `${prefix}_angle_select`, `${prefix}_cap_mat`, `${prefix}_web_mat`, `${prefix}_b_top`, `${prefix}_t_top`,
       `${prefix}_b_top_tip`, `${prefix}_t_top_tip`, `${prefix}_b_bot`, `${prefix}_t_bot`,
       `${prefix}_b_bot_tip`, `${prefix}_t_bot_tip`, `${prefix}_h_web`, `${prefix}_t_web`,
-      `${prefix}_hole_d`, `${prefix}_hole_pitch`,
+      `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`,
     ],
     "C-Channel": [
       `${prefix}_angle_select`, `${prefix}_cap_mat`, `${prefix}_web_mat`, `${prefix}_b_top`, `${prefix}_t_top`,
       `${prefix}_b_top_tip`, `${prefix}_t_top_tip`, `${prefix}_b_bot`, `${prefix}_t_bot`,
       `${prefix}_b_bot_tip`, `${prefix}_t_bot_tip`, `${prefix}_h_web`, `${prefix}_t_web`,
-      `${prefix}_hole_d`, `${prefix}_hole_pitch`,
+      `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`,
     ],
     "Routed (Monolithic)": [
       `${prefix}_cap_mat`, `${prefix}_b_top`, `${prefix}_t_top`, `${prefix}_b_top_tip`, `${prefix}_t_top_tip`,
       `${prefix}_b_bot`, `${prefix}_t_bot`, `${prefix}_b_bot_tip`, `${prefix}_t_bot_tip`,
-      `${prefix}_h_web`, `${prefix}_t_web`, `${prefix}_hole_d`, `${prefix}_hole_pitch`,
+      `${prefix}_h_web`, `${prefix}_t_web`, `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`,
     ],
     "Double I-Beam": [
       `${prefix}_angle_select`, `${prefix}_cap_mat`, `${prefix}_web_mat`, `${prefix}_b_top`, `${prefix}_t_top`,
       `${prefix}_b_top_tip`, `${prefix}_t_top_tip`, `${prefix}_b_bot`, `${prefix}_t_bot`,
       `${prefix}_b_bot_tip`, `${prefix}_t_bot_tip`, `${prefix}_h_web`, `${prefix}_t_web`,
-      `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_web_spacing`,
+      `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`, `${prefix}_web_spacing`,
     ],
     "Box Spar": [
       `${prefix}_cap_mat`, `${prefix}_web_mat`, `${prefix}_b_outer`, `${prefix}_b_outer_tip`, `${prefix}_h_outer`,
-      `${prefix}_t_web`, `${prefix}_t_cap`, `${prefix}_t_cap_tip`, `${prefix}_hole_d`, `${prefix}_hole_pitch`,
+      `${prefix}_t_web`, `${prefix}_t_cap`, `${prefix}_t_cap_tip`, `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`,
     ],
     "Aluminum I-Beam": [
       `${prefix}_angle_select`, `${prefix}_cap_mat`, `${prefix}_web_mat`, `${prefix}_b_top`, `${prefix}_t_top`,
       `${prefix}_b_top_tip`, `${prefix}_t_top_tip`, `${prefix}_b_bot`, `${prefix}_t_bot`,
       `${prefix}_b_bot_tip`, `${prefix}_t_bot_tip`, `${prefix}_h_web`, `${prefix}_t_web`,
-      `${prefix}_hole_d`, `${prefix}_hole_pitch`,
+      `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`,
     ],
     "Aluminum C-Spar": [
       `${prefix}_angle_select`, `${prefix}_cap_mat`, `${prefix}_b_top`, `${prefix}_t_top`,
       `${prefix}_b_top_tip`, `${prefix}_t_top_tip`, `${prefix}_h_web`,
-      `${prefix}_t_web`, `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_cap_side`,
+      `${prefix}_t_web`, `${prefix}_hole_d`, `${prefix}_hole_pitch`, `${prefix}_hole_start_bl`, `${prefix}_hole_rib_clearance`, `${prefix}_cap_side`,
     ],
   };
   for (const key of keys[sparType] || []) common.add(key);
@@ -612,7 +614,7 @@ function fieldDefault(key, type) {
   if (key.endsWith("_mat")) return "6061-T6";
   if (key.endsWith("_tube_select")) return "(Manual)";
   if (key.endsWith("_angle_select")) return "(Manual flat bar)";
-  if (key.endsWith("_hole_d") || key.endsWith("_hole_pitch")) return 0.0;
+  if (key.endsWith("_hole_d") || key.endsWith("_hole_pitch") || key.endsWith("_hole_start_bl") || key.endsWith("_hole_rib_clearance")) return 0.0;
   const defaults = {
     front_spar_width: 2.0,
     rear_spar_width: 2.0,

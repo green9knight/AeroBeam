@@ -94,6 +94,55 @@ class StabilityTorsionStandardsTest(unittest.TestCase):
         self.assertEqual(front["flanged_hole"]["D"], 3.0)
         self.assertIn("Bruhn C10.20", analyzer.summary_text())
 
+    def test_flanged_hole_warns_when_centers_are_too_close_to_ribs(self):
+        inputs = dict(DEFAULT_INPUTS)
+        inputs.update({
+            "front_spar_type": "Aluminum I-Beam",
+            "front_spar_h_web": 6.0,
+            "front_spar_t_web": 0.032,
+            "front_spar_b_top": 1.5,
+            "front_spar_t_top": 0.125,
+            "front_spar_b_bot": 1.5,
+            "front_spar_t_bot": 0.125,
+            "front_spar_cap_mat": "6061-T6",
+            "front_spar_web_mat": "6061-T6",
+            "front_spar_hole_d": 2.0,
+            "front_spar_hole_pitch": 12.0,
+            "front_spar_hole_start_bl": 12.0,
+            "front_spar_hole_rib_clearance": 1.0,
+            "num_spars": 1,
+        })
+        analyzer = WingStressAnalyzer(inputs)
+        analyzer.analyze()
+        conflicts = analyzer.buckling["front"]["flanged_hole"]["rib_conflicts"]
+        self.assertGreater(len(conflicts), 0)
+        self.assertAlmostEqual(conflicts[0]["hole_bl"], 12.0)
+        self.assertAlmostEqual(conflicts[0]["rib_bl"], 12.0)
+
+    def test_flanged_hole_auto_pattern_places_holes_between_ribs(self):
+        inputs = dict(DEFAULT_INPUTS)
+        inputs.update({
+            "front_spar_type": "Aluminum I-Beam",
+            "front_spar_h_web": 6.0,
+            "front_spar_t_web": 0.032,
+            "front_spar_b_top": 1.5,
+            "front_spar_t_top": 0.125,
+            "front_spar_b_bot": 1.5,
+            "front_spar_t_bot": 0.125,
+            "front_spar_cap_mat": "6061-T6",
+            "front_spar_web_mat": "6061-T6",
+            "front_spar_hole_d": 2.0,
+            "front_spar_hole_pitch": 12.0,
+            "front_spar_hole_start_bl": 0.0,
+            "front_spar_hole_rib_clearance": 1.0,
+            "num_spars": 1,
+        })
+        analyzer = WingStressAnalyzer(inputs)
+        analyzer.analyze()
+        hole = analyzer.buckling["front"]["flanged_hole"]
+        self.assertAlmostEqual(hole["start_bl"], 6.0)
+        self.assertEqual(hole["rib_conflicts"], [])
+
     def test_bruhn_flanged_hole_rejects_overlapping_flanges(self):
         result = flanged_hole_web(6.0, 0.020, 3.5, 3.6)
         self.assertFalse(result["valid"])
