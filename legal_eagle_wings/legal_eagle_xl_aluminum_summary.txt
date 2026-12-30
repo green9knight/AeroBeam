@@ -1,0 +1,145 @@
+══════════════════════════════════════════════════════
+  AeroBeam v1.2.4  ─  Results
+══════════════════════════════════════════════════════
+PRELIMINARY DESIGN ONLY — not for airworthiness or final sizing.
+METHOD STATUS: BETA / PRELIMINARY
+  PRELIMINARY: Lift, shear, and moment integration
+  PRELIMINARY: Cross-section EI, neutral axis, and basic bending stress
+  PRELIMINARY: Main strut statics and Euler buckling
+  PRELIMINARY: Jury strut column brace
+  PRELIMINARY: P-delta amplification
+  EXPERIMENTAL: D-cell/geodetic/rib/skin torsion sharing
+  PRELIMINARY: Web, skin, cap, and tube buckling warnings
+  DISPLAY: Local fitting and bearing load demands
+  EXPERIMENTAL: Divergence speed screening
+
+Airfoil    : CLARK Y  Cm (pitching moment coeff)=-0.0826
+Config     : single_strut   Structure: aluminum_skin
+Planform   : taper keeps the leading edge straight
+Front caps : root 0.625 x 0.077 in   tip 0.625 x 0.077 in
+Rear caps  : root 0.625 x 0.077 in   tip 0.625 x 0.077 in
+n (load factor, ultimate): +6.0g / -3.0g
+
+── BENDING (+g) ─────────────────────────────────────
+  Root V (shear force)  :      644.4 lb
+  Root M (bending moment):        0.0 lb·in
+  Front z_max (tip, with twist):      0.671 in  (+up)
+  Rear  z_max (tip, with twist):      0.671 in  (+up)
+  Rear-front Δz max (includes twist):    0.000 in
+  Twist in this +g position:    +0.000°  (nose-up positive)
+  A nose-up twist lowers a spar that sits aft of the shear center.
+  Front σ_max (bending stress):     21,967 psi  at x=46.5"
+  Rear  σ_max   :     16,775 psi  at x=46.5"
+
+── BENDING (-g) ─────────────────────────────────────
+  Root M        :        0.0 lb·in
+  Front σ_max   :     10,655 psi
+
+── STRUT ────────────────────────────────────────────
+  4130 Chromoly (normalized)
+  Tube: 1.5" × 0.058"   A=0.2628 in²
+  Length=105.7"   Euler length=57.8"
+  Fv (vertical)=1,309 lb   Fa (axial)=3,294 lb   Pe (Euler)=5,870 lb
+  Main strut vertical reaction=1,309 lb
+  SF (safety factor) Euler buckling :  +0.78  ✓
+  MS (margin of safety) axial       :  +6.18  ✓
+  Strut wt (½)  : 7.86 lb
+  Jury strut: lift-strut column brace only (Bruhn). No spar bending relief.
+  Required jury brace load (2.5% of -g compression): 39.5 lb
+
+── LOCAL FITTING / BEARING LOAD DEMANDS ────────────
+  Front root fitting vertical demand :       418 lb
+  Rear  root fitting vertical demand :       226 lb
+  Main strut attach vertical demand  :     1,309 lb
+  Main strut axial fitting demand    :     3,294 lb
+  Jury brace demand (2.5% of -g Fa)  :      39.5 lb
+  Bearing-area demand uses allowable :    12,000 psi
+  Req. bearing area, front root      :     0.035 in²
+  Req. bearing area, rear root       :     0.019 in²
+  Req. bearing area, strut attach    :     0.109 in²
+  Req. bearing area, jury attach     :     0.003 in²
+  Reinforce/check tube bearing, bushings, lugs, doublers, and local crush separately.
+
+-- SPAR WEIGHT (structural material only, per half-span) 
+  Front spar (half-span):   3.25 lb   full: 6.50 lb
+  Rear  spar (half-span):   2.84 lb   full: 5.67 lb
+  Both spars total      :  12.17 lb
+
+── MARGIN OF SAFETY  MS = Allowable/Applied - 1  ────
+  Front σ_gov (governing bending stress):     21,967 psi  at x=46.5"
+  Front MS_ult (ultimate, Ftu)    :  +1.91  ✓
+  Front MS_yld (yield, Fty)      :  +1.14  ✓
+  Front MS_comb :  +1.91  ✓
+  Rear  σ_gov (governing bending stress):     16,775 psi  at x=46.5"
+  Rear  MS      :  +2.82  ✓
+
+── TORSION ──────────────────────────────────────────
+  q (dynamic pressure)=0.1810 psi   Vd (dive speed)=104 mph   alt=2000 ft
+  T_struct(root):    77.763 lb-in/in  (-92%)
+  T_aero  (root):  -161.902 lb-in/in
+  T_total (root):   -84.139 lb-in/in
+  T_running root:   -12,500 lb-in
+  T_running at Vc=65 mph:     2784 lb-in
+-- CENTRE OF PRESSURE (aft of LE) -------------
+  CP at +6g (Vd):   37.8% chord
+  CP at 1g  (Vc):   55.0% chord
+  CP at -g  (inv):  50.6% chord
+  CP at 0.5g dive: 178.6% chord  (max aft)
+  Rear spar at: 65%c    *** CP aft of rear spar at dive!
+  Twist φ (tip, +g, nose-up +):     0.000°  (< 1° acceptable)
+  Rear spar path: rib-tied single-strut. Drag-truss strip force is demand only.
+  Ribs tie the spars to one bending curve (Bruhn/Peery). Bending follows EI, not the airload share.
+  Jury link stiffness (not applied to spar bending): k=6,430 lb/in at BL 56.0"
+  Torsion share: ribs=26%  geodetic=0%  skin=74%
+  Rib shear stiffness k:        800 lb/in per inch of span
+  Required rib bay torque :   149148 lb-in at x=107.9"
+    of which airload torque     1248  spar-transfer couple   147900
+  Required rib attach reaction: ± 5423.6 lb per rib bay
+  Rib type: Sheet aluminum formed — formed-sheet shear panel; flange thickness equals the sheet
+  Rib web shear stress:  61,631.6 psi   MS:  -0.35  ✗
+  Rib sizing is not performed; design ribs/attachments for this reaction.
+
+── DIVERGENCE SPEED SCREENING — EXPERIMENTAL ────────
+  Experimental screening estimate. Not flutter, and not a certified speed.
+  AC=13.75"  SC=22.00"  e=-8.25"  (box centroid)
+  Shear center is at or behind the aerodynamic center. The screen shows no divergence.
+
+*** BUCKLING: FAIL **********************************
+  *** FAIL  FRONT cap column buckl.       MS=-0.40
+  *** FAIL  REAR cap column buckl.        MS=-0.21
+   !!  WARN  FRONT skin buckles (semi-mono: acceptable)  MS=-1.00
+   !!  WARN  REAR skin buckles (semi-mono: acceptable)  MS=-1.00
+
+-- BUCKLING DETAIL  stiffener spacing=8in  nose rib spacing=8in
+  [FRONT SPAR]
+  Web shear stress tau=   986  MS (margin of safety): +39.55  ✓ DOUBLED t=0.079in
+  Web t_base=0.016in  t_eff=0.079in  at x=108in
+  Web shear buckling tau_cr= 10932 (k=8.2 s=8in)  MS: +10.08  ✓ DOUBLED  (unflanged plate; flanged holes use Bruhn below)
+  Bruhn C10.20 flanged holes  D=3.00in  pitch=6.50in  at x=93in
+  tau_h=26200  tau_c=26219  tau_coll=18755  k_all=0.598  tau_allow=11215
+  V=   404 lb  V_allow=  1206 lb  MS:  +1.98  ✓
+  c'=3.17in flat between 45° flanges  D/h=0.45  h/t=420  b/D=2.17
+  .. h/t is outside the 45 to 300 test range.
+  Web comb    MS:  +0.49  ⚠  (web bending wrinkle; shear allowable is the Bruhn line)
+  Skin buckl (compression buckling) σ_cr=    39 psi  MS:  -1.00  ✗ (note: post-buckled OK for semi-mono)
+  Effective width: be= 0.66in (4% panel), skin load=234 lb/in
+  Cap/stringer compression demand: 5390 lb/in  (86240 lb per rib bay)
+  Stringer/rivet/fastener/frame sizing is outside AeroBeam.
+  >>> t_skin min = 0.3809in for non-buckling skin
+  Cap column (Euler buckling) σ_cr= 13177 psi  MS:  -0.40  ✗ ***
+  [REAR SPAR]
+  Web shear stress tau=  3475  MS (margin of safety): +10.51  ✓
+  Web t_base=0.016in  t_eff=0.016in  at x=108in
+  Web shear buckling tau_cr=   665 (k=7.0 s=8in)  MS:  -0.81  ✗ ***  (unflanged plate; flanged holes use Bruhn below)
+  Bruhn C10.20 flanged holes  D=2.25in  pitch=5.00in  at x=108in
+  tau_h=26200  tau_c=26942  tau_coll=19497  k_all=0.659  tau_allow=12847
+  V=   283 lb  V_allow=  1047 lb  MS:  +2.70  ✓
+  c'=2.50in flat between 45° flanges  D/h=0.44  h/t=318  b/D=2.22
+  .. h/t is outside the 45 to 300 test range.
+  Web comb    MS:  -0.86  ✗ ***  (web bending wrinkle; shear allowable is the Bruhn line)
+  Skin buckl (compression buckling) σ_cr=    39 psi  MS:  -1.00  ✗ (note: post-buckled OK for semi-mono)
+  Effective width: be= 0.76in (5% panel), skin load=204 lb/in
+  Cap/stringer compression demand: 4090 lb/in  (65444 lb per rib bay)
+  Stringer/rivet/fastener/frame sizing is outside AeroBeam.
+  >>> t_skin min = 0.3328in for non-buckling skin
+  Cap column (Euler buckling) σ_cr= 13177 psi  MS:  -0.21  ✗ ***
