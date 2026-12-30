@@ -75,6 +75,7 @@ def _build_defaults_response():
     
     return {
         "ok": True,
+        "version": "1.2.4",
         "defaults": DEFAULT_INPUTS,
         "sparTypes": spar_type_names(),
         "materials": all_mat_names(),

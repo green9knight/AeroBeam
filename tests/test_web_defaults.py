@@ -1,9 +1,15 @@
 from spar_sections import ANGLE_DESCRIPTIONS
+from web_app import _get_defaults_response
 import unittest
 from pathlib import Path
 
 
 class WebDefaultsTest(unittest.TestCase):
+    def test_web_app_shows_version(self):
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        self.assertIn("AeroBeam Web v1.2.4", html)
+        self.assertEqual(_get_defaults_response()["version"], "1.2.4")
+
     def test_large_angle_is_available_to_web_defaults(self):
         # The web defaults endpoint builds directly from ANGLE_DESCRIPTIONS.
         # This guards against accidentally removing the large cap angles from
