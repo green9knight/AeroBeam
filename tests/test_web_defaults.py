@@ -17,6 +17,14 @@ class WebDefaultsTest(unittest.TestCase):
         self.assertIn('Front spar x/c location', html)
         self.assertIn('Rear spar x/c location', html)
 
+    def test_input_panel_uses_page_scroll_not_nested_scroll(self):
+        html = Path("web/index.html").read_text(encoding="utf-8")
+        css = Path("web/styles.css").read_text(encoding="utf-8")
+        self.assertIn('class="method-status-details"', html)
+        self.assertNotIn('class="method-status-details" open', html)
+        self.assertNotIn("max-height: calc(100vh - 6.5rem)", css)
+        self.assertIn("overflow: visible", css)
+
 
 if __name__ == "__main__":
     unittest.main()
